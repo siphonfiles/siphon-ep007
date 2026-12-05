@@ -108,6 +108,21 @@ elif THEME == "ep006":
     SERIF = os.environ.get("SIPHON_SERIF", "Noto Serif")
 
 
+# SIPHON_THEME=ep007 (forced sellers, "the lines"): graphite background, hazard-yellow accent, red only for
+# liquidations; backdrop: faint dashed liquidation lines on the right, a slow price marker falling through them,
+# each line flashing as it is crossed. Space Grotesk / Space Mono (OFL, downloaded) / IBM Plex Serif.
+elif THEME == "ep007":
+    BG = (0x0F / 255, 0x10 / 255, 0x11 / 255)
+    AMBER = (0xF2 / 255, 0xC2 / 255, 0x30 / 255)
+    INK = (0xEF / 255, 0xED / 255, 0xE6 / 255)
+    GREY = (0x8E / 255, 0x8C / 255, 0x86 / 255)
+    DIM = (0x22 / 255, 0x22 / 255, 0x20 / 255)
+    RED = (0xFF / 255, 0x4D / 255, 0x3D / 255)
+    HEAD = os.environ.get("SIPHON_HEAD", "Space Grotesk")
+    MONO = os.environ.get("SIPHON_MONO", "Space Mono")
+    SERIF = os.environ.get("SIPHON_SERIF", "IBM Plex Serif")
+
+
 # --- easing ------------------------------------------------------------------
 def clamp(x, a=0.0, b=1.0):
     return max(a, min(b, x))
@@ -491,6 +506,42 @@ def backdrop_curve(ctx, t):
     ctx.restore()
 
 
+def backdrop_lines(ctx, t):
+    """ep007 backdrop: dashed liquidation lines stacked on the right; a price marker falls through them every
+    48 s and each line flashes red, then fades, as it is crossed."""
+    ctx.save()
+    x0, x1 = W - 700, W - 60
+    n, top, gap = 14, 120, 62
+    cyc = (t % 48.0) / 48.0
+    py = top - 40 + cyc * (n * gap + 80)
+    for k in range(n):
+        y = top + k * gap
+        crossed = py > y
+        since = (py - y) / 160.0 if crossed else 0
+        if crossed:
+            al = 0.16 * max(0.0, 1 - since) + 0.015
+            col = RED
+        else:
+            al = 0.05
+            col = AMBER
+        ctx.set_source_rgba(col[0], col[1], col[2], al)
+        ctx.set_line_width(2)
+        ctx.set_dash([10, 12], (t * 8) % 22)
+        ctx.move_to(x0, y)
+        ctx.line_to(x1, y)
+        ctx.stroke()
+    ctx.set_dash([])
+    ctx.set_source_rgba(INK[0], INK[1], INK[2], 0.10)
+    ctx.set_line_width(2)
+    ctx.move_to(x0 - 20, py)
+    ctx.line_to(x1 + 20, py)
+    ctx.stroke()
+    ctx.set_source_rgba(INK[0], INK[1], INK[2], 0.16)
+    ctx.arc(x1 + 20, py, 5, 0, 2 * math.pi)
+    ctx.fill()
+    ctx.restore()
+
+
 # --- rendering ---------------------------------------------------------------
 _TIMELINE = None
 
@@ -513,6 +564,8 @@ def _render_frame(i):
         backdrop_book(ctx, t)
     elif THEME == "ep006":
         backdrop_curve(ctx, t)
+    elif THEME == "ep007":
+        backdrop_lines(ctx, t)
     for start, end, fn, params in _TIMELINE:
         if start <= t < end:
             ctx.save()
